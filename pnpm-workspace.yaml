@@ -1,0 +1,7 @@
+allowBuilds:
+  '@prisma/client': true
+  sharp: true
+  prisma: true
+  esbuild: true
+  '@tailwindcss/oxide': true
+  unrs-resolver: true

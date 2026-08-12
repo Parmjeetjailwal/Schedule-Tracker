@@ -1,0 +1,122 @@
+// OpsDay data model.
+//
+// Day-scoped records (planned/due dates, time blocks, daily logs) are stored as
+// `YYYY-MM-DD` strings rather than DateTime so a calendar day never shifts when
+// the process timezone differs from the user's local timezone.
+//
+// SQLite has no native enum support, so status/priority/kind columns are strings
+// validated by the Zod schemas in `src/lib/validation.ts`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Task {
+  id              String    @id @default(cuid())
+  title           String
+  description     String?
+  status          String    @default("BACKLOG")
+  priority        String    @default("P2")
+  category        String    @default("Personal")
+  plannedDate     String?
+  dueDate         String?
+  estimateMinutes Int       @default(30)
+  actualMinutes   Int?
+  blockedReason   String?
+  recurrenceRule  String?
+  completedAt     DateTime?
+  archivedAt      DateTime?
+  carriedCount    Int       @default(0)
+  sortOrder       Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  subtasks   Subtask[]
+  tags       TaskTag[]
+  timeBlocks TimeBlock[]
+
+  @@index([plannedDate])
+  @@index([status])
+  @@index([dueDate])
+  @@index([archivedAt])
+  @@index([category])
+}
+
+model Subtask {
+  id        String   @id @default(cuid())
+  taskId    String
+  title     String
+  done      Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  tasks TaskTag[]
+}
+
+model TaskTag {
+  taskId String
+  tagId  String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+  @@index([tagId])
+}
+
+model TimeBlock {
+  id          String   @id @default(cuid())
+  date        String
+  startMinute Int
+  endMinute   Int
+  label       String
+  kind        String   @default("FOCUS")
+  taskId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  task Task? @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([date])
+  @@index([taskId])
+}
+
+model DailyLog {
+  id              String   @id @default(cuid())
+  date            String   @unique
+  topFocus        String?
+  accomplishments String?
+  blockers        String?
+  decisions       String?
+  notes           String?
+  handoff         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model UserPreference {
+  id                 String   @id @default("singleton")
+  workdayStartMinute Int      @default(540)
+  workdayEndMinute   Int      @default(1080)
+  weekStartsOn       Int      @default(1)
+  defaultView        String   @default("today")
+  theme              String   @default("light")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
